@@ -1,18 +1,18 @@
 3763200
 1
 1
-Q-Table reset
-{"iteration": "1000000", "hit": "36777", "success": "3", "success_ratio": "0.00815661%", "lr": "0.87068", "er": "0.353583", "avg_tdr": "2.26237"}
-{"iteration": "2000000", "hit": "35497", "success": "5", "success_ratio": "0.0140837%", "lr": "0.7581", "er": "0.25005", "avg_tdr": "1.02544"}
-{"iteration": "3000000", "hit": "29351", "success": "36", "success_ratio": "0.122503%", "lr": "0.660094", "er": "0.176841", "avg_tdr": "0.616549"}
-{"iteration": "4000000", "hit": "23559", "success": "1374", "success_ratio": "5.51077%", "lr": "0.574775", "er": "0.125075", "avg_tdr": "0.561797"}
-{"iteration": "5000000", "hit": "13587", "success": "13143", "success_ratio": "49.1695%", "lr": "0.5005", "er": "0.0884707", "avg_tdr": "3.36164"}
-{"iteration": "6000000", "hit": "4780", "success": "30873", "success_ratio": "86.593%", "lr": "0.43584", "er": "0.0625875", "avg_tdr": "5.49919"}
-{"iteration": "7000000", "hit": "2863", "success": "36211", "success_ratio": "92.6729%", "lr": "0.37955", "er": "0.0442853", "avg_tdr": "4.30529"}
-{"iteration": "8000000", "hit": "1746", "success": "40509", "success_ratio": "95.8679%", "lr": "0.330547", "er": "0.0313438", "avg_tdr": "3.03905"}
-{"iteration": "9000000", "hit": "1234", "success": "42585", "success_ratio": "97.1839%", "lr": "0.287887", "er": "0.0221927", "avg_tdr": "2.30036"}
-{"iteration": "10000000", "hit": "1251", "success": "43078", "success_ratio": "97.1779%", "lr": "0.25075", "er": "0.0157219", "avg_tdr": "2.01263"}
-Trained 10000000
-Trained 10000
-Trained 10000
-Trained 100000
+{"iteration": "1000000", "hit": "36612", "success": "5", "success_ratio": "0.0136549%", "lr": "0.87068", "er": "0.353583", "avg_tdr": "2.25764"}
+{"iteration": "2000000", "hit": "35959", "success": "19", "success_ratio": "0.0528101%", "lr": "0.7581", "er": "0.25005", "avg_tdr": "1.03576"}
+{"iteration": "3000000", "hit": "27661", "success": "2296", "success_ratio": "7.66432%", "lr": "0.660094", "er": "0.176841", "avg_tdr": "1.29393"}
+{"iteration": "4000000", "hit": "12013", "success": "19552", "success_ratio": "61.942%", "lr": "0.574775", "er": "0.125075", "avg_tdr": "7.96872"}
+{"iteration": "5000000", "hit": "4405", "success": "32240", "success_ratio": "87.9793%", "lr": "0.5005", "er": "0.0884707", "avg_tdr": "6.69615"}
+{"iteration": "6000000", "hit": "3098", "success": "37458", "success_ratio": "92.3612%", "lr": "0.43584", "er": "0.0625875", "avg_tdr": "4.54311"}
+{"iteration": "7000000", "hit": "2014", "success": "41030", "success_ratio": "95.3211%", "lr": "0.37955", "er": "0.0442853", "avg_tdr": "3.24085"}
+{"iteration": "8000000", "hit": "1416", "success": "43468", "success_ratio": "96.8452%", "lr": "0.330547", "er": "0.0313438", "avg_tdr": "2.35785"}
+{"iteration": "9000000", "hit": "1383", "success": "44517", "success_ratio": "96.9869%", "lr": "0.287887", "er": "0.0221927", "avg_tdr": "1.9331"}
+{"iteration": "10000000", "hit": "928", "success": "45707", "success_ratio": "98.0101%", "lr": "0.25075", "er": "0.0157219", "avg_tdr": "1.56183"}
+Trained 10398720
+{"iteration": "1000000", "hit": "15115", "success": "29128", "success_ratio": "65.8364%", "lr": "0.87068", "er": "0.353583", "avg_tdr": "4.81485"}
+{"iteration": "2000000", "hit": "12261", "success": "19900", "success_ratio": "61.8762%", "lr": "0.7581", "er": "0.25005", "avg_tdr": "3.02297"}
+{"iteration": "3000000", "hit": "7939", "success": "30308", "success_ratio": "79.2428%", "lr": "0.660094", "er": "0.176841", "avg_tdr": "2.46942"}
+Trained 3803136

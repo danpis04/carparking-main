@@ -145,12 +145,22 @@ protected:
      */
     void resizeEvent(QResizeEvent *event) override;
 
+    /**
+     * @brief Requests the headless training loop to stop when the window is closed.
+     */
+    void closeEvent(QCloseEvent *event) override;
+
 private:
     /**
      * @brief Repositions the right-column group boxes and the status banner
      * based on the current window size.
      */
     void layoutControls();
+
+    /**
+     * @brief Runs the headless train/test loop started by the train button.
+     */
+    void run_training();
 
 private:
     Ui::MainWindow *ui; ///< Pointer to the UI components of the main window.
@@ -181,6 +191,16 @@ private:
     std::vector<float> steering_actions;
 
     float avg_tdr;
+
+    bool training = false; ///< True while the headless train/test loop is running.
+    bool stop_requested = false; ///< Set by the Stop button or by closing the window.
+
+    Enviroment frozen_env; ///< Environment as it was before the headless run; drawn while the run is in progress.
+    int frozen_steering = 0; ///< Steering action shown with frozen_env.
+
+    int ep_count = 0; ///< Episodes finished in the current 100-episode window.
+    int ep_success = 0; ///< Successful parks in the current 100-episode window.
+    std::vector<float> accuracy_history; ///< Accuracy (%) of each 100-episode window of the current run.
 };
 
 /**

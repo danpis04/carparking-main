@@ -7,6 +7,8 @@
 #include <QApplication>
 #include <QGroupBox>
 #include <QResizeEvent>
+#include <QCloseEvent>
+#include <QElapsedTimer>
 #include <algorithm>
 // log constant
 #define LOG_FREQ 1000000 // how many iterations between each log
@@ -99,6 +101,9 @@ MainWindow::MainWindow(QWidget *parent):
     car_picture = map_into_window(env.car_polygon(), m, r);
     env_picture = map_into_window(env.env_polygon, m, r);
 
+    ui->label_rewards->setText(QString("Rewards   hit: %1   park: %2   step: %3")
+        .arg(env.reward_for_hit).arg(env.reward_for_park).arg(env.reward_for_nothing));
+
     // Anchor right-panel group boxes to the right edge for the initial layout —
     // resize() above may not fire resizeEvent if size matches the .ui geometry.
     layoutControls();
@@ -148,6 +153,13 @@ void MainWindow::resizeEvent(QResizeEvent *event)
     layoutControls();
 }
 
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    // Without this the training loop would keep running in a windowless process.
+    stop_requested = true;
+    QMainWindow::closeEvent(event);
+}
+
 void MainWindow::layoutControls()
 {
     if (!ui || !ui->qtableGroup) return;
@@ -179,9 +191,14 @@ void MainWindow::paintEvent(QPaintEvent *event)
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
 
+    // The car moves only through the Animation controls: during a headless
+    // train/test run it is drawn frozen at the pose it had before the run.
+    Enviroment &env = training ? frozen_env : this->env;
+    int last_steering_action = training ? frozen_steering : this->last_steering_action;
+
     // ----- Compute the available drawing rectangle in window coords -----
     int top = menuBar() ? menuBar()->height() : 0;
-    int bottomReserved = (statusBar() ? statusBar()->height() : 0) + 60; // status label + gap
+    int bottomReserved = (statusBar() ? statusBar()->height() : 0) + 60 + 180; // status label + gap + accuracy plot
     int rightPanelLeft = std::max(200, width() - 440 - 10);
 
     int avail_x = 0;
@@ -289,6 +306,52 @@ void MainWindow::paintEvent(QPaintEvent *event)
     }
 
     painter.restore();
+
+    // ----- Accuracy plot: one point per 100 finished episodes of the current train run -----
+    int blockTop = height() - bottomReserved + 5;
+    QRect g(44, blockTop + 22, std::max(50, rightPanelLeft - 20 - 44), 130);
+    int n = (int)accuracy_history.size();
+
+    QFont f = painter.font();
+    f.setBold(true);
+    painter.setFont(f);
+    const QColor textColor = palette().color(QPalette::WindowText); // readable in light and dark themes
+    painter.setPen(textColor);
+    painter.drawText(10, blockTop + 14, n == 0
+        ? QString("Accuracy (last 100 episodes)")
+        : QString("Accuracy (last 100 episodes): %1 %").arg(accuracy_history.back()));
+    f.setBold(false);
+    painter.setFont(f);
+
+    painter.setPen(Qt::gray);
+    painter.setBrush(Qt::white);
+    painter.drawRect(g);
+    for (int pct : {0, 50, 100}) {
+        int y = g.bottom() - pct * g.height() / 100;
+        painter.setPen(QPen(Qt::lightGray, 1, Qt::DashLine));
+        painter.drawLine(g.left(), y, g.right(), y);
+        painter.setPen(textColor);
+        painter.drawText(QRect(0, y - 8, 40, 16), Qt::AlignRight | Qt::AlignVCenter, QString::number(pct));
+    }
+    QRect xLabels(g.left(), g.bottom() + 3, g.width(), 16);
+    painter.drawText(xLabels, Qt::AlignLeft, "0");
+    painter.drawText(xLabels, Qt::AlignHCenter, "episodes");
+    painter.drawText(xLabels, Qt::AlignRight, QString::number(n * 100));
+
+    if (n == 0) {
+        painter.setPen(Qt::darkGray); // on the white plot background
+        painter.drawText(g, Qt::AlignCenter, "No data yet — appears after the first 100 episodes");
+    } else {
+        QPolygon pts;
+        for (int k = 0; k < n; ++k) {
+            int x = g.left() + (n > 1 ? (int)((qint64)k * (g.width() - 1) / (n - 1)) : 0);
+            pts << QPoint(x, g.bottom() - (int)(accuracy_history[k] * g.height() / 100));
+        }
+        painter.setRenderHint(QPainter::Antialiasing, false); // tens of thousands of points: keep repaints cheap
+        painter.setPen(QPen(Qt::blue, 2));
+        painter.drawPolyline(pts);
+        painter.drawPoints(pts); // keeps a single point visible
+    }
 }
 
 
@@ -305,6 +368,7 @@ void MainWindow::enviroment_iteration(int timestep) {
 
     if(!new_env_st.car_allowed()) {
         hit_counter++;
+        if (training) ep_count++;
         env.set_random_carstate();
         state_encoded = env.discretize_state(); 
         int action = controller.chooseAction(state_encoded, ui->eval->isChecked());
@@ -313,6 +377,7 @@ void MainWindow::enviroment_iteration(int timestep) {
     }
     else if(new_env_st.car_parked()) {
         success_counter++;
+        if (training) { ep_count++; ep_success++; }
         //env.car = CarState::generate_random_state();
         env.set_random_carstate();
         state_encoded = env.discretize_state();
@@ -324,6 +389,13 @@ void MainWindow::enviroment_iteration(int timestep) {
     else {
         env = new_env_st;
         state_encoded = new_state_encoded;
+    }
+
+    // One accuracy value per 100 finished episodes (ep_success is already a percentage).
+    if (ep_count == 100) {
+        accuracy_history.push_back(ep_success);
+        ep_count = 0;
+        ep_success = 0;
     }
 }
 
@@ -363,6 +435,21 @@ void MainWindow::model_iteration() {
 
 void MainWindow::on_trainButton_clicked()
 {
+    // While a run is in progress the same button asks it to stop.
+    if (training) {
+        stop_requested = true;
+        return;
+    }
+    frozen_env = env;
+    frozen_steering = last_steering_action;
+    training = true;
+    // Started from the event loop, not from inside this click: otherwise a second
+    // click on this same button (Stop) is not delivered while the loop is running.
+    QTimer::singleShot(0, this, &MainWindow::run_training);
+}
+
+void MainWindow::run_training()
+{
     controller.lr = ui->learning_rate->value();
     controller.er = ui->epsilon->value();
     controller.er_max = ui->epsilon->value();
@@ -370,11 +457,21 @@ void MainWindow::on_trainButton_clicked()
     bool eval_mode = ui->eval->isChecked();
     QString mode = eval_mode ? "Testing" : "Training";
 
-    ui->trainButton->setEnabled(false);
-    ui->trainButton->setText(mode + " in progress...");
-    ui->statusLabel->setText(mode + " in progress — UI will be unresponsive until it completes.");
+    stop_requested = false;
+    timer->stop();
+    accuracy_history.clear();
+    ep_count = 0;
+    ep_success = 0;
+
+    // Play / Load / Reset in the middle of the loop would corrupt its state.
+    QList<QWidget*> locked = {
+        ui->hyperGroup, ui->animGroup, ui->qtableGroup, ui->num_iterations, ui->eval
+    };
+    for (auto *w : locked) w->setEnabled(false);
+
+    ui->trainButton->setText("Stop " + mode.toLower());
+    ui->statusLabel->setText(mode + " in progress — press Stop " + mode.toLower() + " to interrupt.");
     statusBar()->showMessage(mode + " in progress...");
-    QApplication::processEvents();
 
     ofstream file("log/log12.txt");
     if (!file.is_open()) {
@@ -384,7 +481,23 @@ void MainWindow::on_trainButton_clicked()
     int num_iter = ui->num_iterations->value();
     int total_hits = 0;
     int total_successes = 0;
-    for(int i=0; i<num_iter; ++i) {
+    QElapsedTimer pump, repaint;
+    pump.start();
+    repaint.start();
+    int i = 0;
+    for(; i<num_iter; ++i) {
+        // Keeps the window responsive. Time-based, not iteration-based: events are
+        // handled every 10 ms whatever the machine speed, so a click on Stop is
+        // seen while the button is still held; the plot is repainted every 100 ms.
+        if((i & 1023) == 0 && pump.elapsed() >= 10) {
+            if(repaint.elapsed() >= 100) {
+                update();
+                repaint.restart();
+            }
+            QApplication::processEvents();
+            pump.restart();
+            if(stop_requested) break;
+        }
         model_iteration();
         enviroment_iteration(animation_speed*msec*time_ratio);
         iter += time_ratio;
@@ -402,18 +515,28 @@ void MainWindow::on_trainButton_clicked()
     total_hits += hit_counter;
     total_successes += success_counter;
 
-    cout << "Trained "<< num_iter <<endl;
+    cout << "Trained "<< i <<endl;
     file.close();
 
-    ui->trainButton->setEnabled(true);
+    // Put the car back where it was: the run must not move it on screen.
+    env = frozen_env;
+    state_encoded = env.discretize_state();
+    last_steering_action = frozen_steering;
+    training = false;
+    for (auto *w : locked) w->setEnabled(true);
     ui->trainButton->setText("Run Train / Test");
+    update();
+
+    if (!isVisible()) return; // window closed during the run: no summary dialog
+
+    QString outcome = stop_requested ? "stopped" : "done";
 
     int total_episodes = total_hits + total_successes;
     float success_pct = total_episodes > 0
         ? 100.0f * total_successes / total_episodes
         : 0.0f;
 
-    QString summary = QString("%1 done.\n\n"
+    QString summary = QString("%1 " + outcome + ".\n\n"
                               "Iterations: %2\n"
                               "Successful parks: %3\n"
                               "Collisions: %4\n"
@@ -423,15 +546,15 @@ void MainWindow::on_trainButton_clicked()
                               "  stdout.log      (mirror of stdout)\n"
                               "Errors (if any) in stderr.log.")
         .arg(mode)
-        .arg(num_iter)
+        .arg(i)
         .arg(total_successes)
         .arg(total_hits)
         .arg(QString::number(success_pct, 'f', 2));
 
-    ui->statusLabel->setText(mode + " done — see log/log12.txt for details.");
-    statusBar()->showMessage(mode + " done", 5000);
+    ui->statusLabel->setText(mode + " " + outcome + " — see log/log12.txt for details.");
+    statusBar()->showMessage(mode + " " + outcome, 5000);
 
-    QMessageBox::information(this, mode + " complete", summary);
+    QMessageBox::information(this, mode + " " + outcome, summary);
 }
 
 
