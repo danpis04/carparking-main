@@ -326,17 +326,34 @@ void MainWindow::paintEvent(QPaintEvent *event)
     painter.setPen(Qt::gray);
     painter.setBrush(Qt::white);
     painter.drawRect(g);
-    for (int pct : {0, 50, 100}) {
+    for (int pct = 0; pct <= 100; pct += 10) {
         int y = g.bottom() - pct * g.height() / 100;
         painter.setPen(QPen(Qt::lightGray, 1, Qt::DashLine));
         painter.drawLine(g.left(), y, g.right(), y);
         painter.setPen(textColor);
         painter.drawText(QRect(0, y - 8, 40, 16), Qt::AlignRight | Qt::AlignVCenter, QString::number(pct));
     }
-    QRect xLabels(g.left(), g.bottom() + 3, g.width(), 16);
-    painter.drawText(xLabels, Qt::AlignLeft, "0");
-    painter.drawText(xLabels, Qt::AlignHCenter, "episodes");
-    painter.drawText(xLabels, Qt::AlignRight, QString::number(n * 100));
+    painter.drawText(QRect(g.left(), blockTop, g.width(), 18), Qt::AlignRight | Qt::AlignVCenter, "x axis: episodes");
+
+    // X ticks: every 100 episodes up to 3000, every 1000 up to 30000, every 10000
+    // up to 300000 and so on, so a long run never gets more than 30 ticks.
+    if (n > 1) {
+        qint64 total = (qint64)n * 100;
+        qint64 step = 100;
+        while (total > 30 * step) step *= 10;
+        int lastRight = -1000;
+        for (qint64 e = step; e <= total; e += step) {
+            // the first point (x = left edge) is the block ending at episode 100
+            int x = g.left() + (int)((e / 100 - 1) * (g.width() - 1) / (n - 1));
+            painter.drawLine(x, g.bottom(), x, g.bottom() + 4);
+            QString label = QString::number(e);
+            int w = painter.fontMetrics().horizontalAdvance(label);
+            if (x - w / 2 > lastRight + 6) { // a number only where it does not overlap the previous one
+                painter.drawText(x - w / 2, g.bottom() + 17, label);
+                lastRight = x + w / 2;
+            }
+        }
+    }
 
     if (n == 0) {
         painter.setPen(Qt::darkGray); // on the white plot background

@@ -267,15 +267,15 @@ The codebase is organized around three components that mirror the natural separa
 - `MainWindow` (`src/mainwindow.{h,cpp}` and `mainwindow.ui`) implements the UI of the application, the rendering of the parking lot and the car, the buttons to trigger training and animation, the load and store buttons for the Q-table, and the `eval` checkbox that toggles between training and pure greedy evaluation. Also creates the instances of `Environment` and `QLearningModel` and orchestrates the interaction between them.
 
 The application supports two distinct execution paths, each driven by its own button. _Animated mode_ advances the simulation with a `QTimer`: every tick steps the environment by one timestep, and the model is updated only every `time_ratio` ticks, which lets the visual pace differ from the learning pace. This path is meant for visualizing the agent's behavior and is accessible through the animation section in the UI. 
-_Headless training_, by contrast, once started, enters a tight `for` loop over model iterations with no timer, alternating one Q-learning update with one environment step on every iteration. This is the only path that prints aggregated statistics to the standard output and writes the structured log to `log/log12.txt` every `LOG_FREQ` iterations, and is the path used to actually perform the proper training and testing.
+_Headless training_, by contrast, once started, enters a tight `for` loop over model iterations with no timer, alternating one Q-learning update with one environment step on every iteration. This is the only path that prints aggregated statistics to the standard output and writes the structured log to `log/log12.txt` every `LOG_FREQ` iterations, and is the path used to actually perform the proper training and testing. The run can be stopped early with the "stop training/eval" button, and a plot below the parking lot shows the accuracy of each consecutive block of 100 episodes, one point per block.
 
 #figure(
   image("interface.png", width: 70%),
-  caption: [The Qt application at runtime. The left side renders the parking lot polygon and the current pose of the car; the right side groups the controls for both execution paths and the load and store buttons for the Q-table.],
+  caption: [The Qt application at runtime. The left side renders the parking lot polygon and the current pose of the car, with the accuracy plot of the last training run below it; the right side groups the hyperparameters with the configured reward values, the controls for both execution paths and the load and store buttons for the Q-table.],
 )
 
 == Hyperparameter
-All numerical parameters are externalized to `configuration/default.conf`, parsed once at construction time into a `map<string, string>`. 
+The tunable parameters are externalized to `configuration/default.conf`, parsed once at construction time into a `map<string, string>`. A few constants remain hard-coded in the sources: the logging period `LOG_FREQ`, the $pi/6$ heading tolerance of the "parked" predicate, the margins of the random initial position, and the 100-episode window of the accuracy plot.
 
 The parameters fall into five groups:
 - _Car and lot geometry_: `LEN_CAR`, `WIDTH_CAR`, `FRONT_OVERHANG`, `REAR_OVERHANG`, `LEN_ENV`, `WIDTH_ENV`, `LEN_SLOT`, `WIDTH_SLOT`, `FREE_PARK`. These determine the rectangle in #ref(<phys>) and the polygon of the parking lot.
